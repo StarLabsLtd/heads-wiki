@@ -12,6 +12,20 @@ Lenovo T430 (Maximized)
 
 [T430 Hardware Maintenance Manual](https://download.lenovo.com/ibmdl/pub/pc/pccbbs/mobiles_pdf/t430_t430i_hmm_en_0b48304_04.pdf)  
 
+## TPM GPIO Reset Vulnerability (upstream coreboot bug)
+
+Heads relies on [coreboot](https://coreboot.org/) for low-level platform initialization, including GPIO pad configuration. This platform (Ivy Bridge / Intel 3rd Gen) is affected by a coreboot bug where the PCH GPIO lock bits are not set before booting the OS, allowing an attacker with code execution to reset the discrete TPM and forge PCR measurements. Details: [TPM GPIO fail (mkukri.xyz)](https://mkukri.xyz/2024/06/01/tpm-gpio-fail.html).
+
+The fix must come from coreboot. Legacy platforms (Sandy/Ivy/Haswell/Broadwell) use the southbridge GPIO driver which has no pad config lock mechanism. GPIO locking is functional upstream only from Alder Lake onwards. Tracked at [coreboot ticket #576](https://ticket.coreboot.org/issues/576) and [coreboot patch series](https://review.coreboot.org/q/topic:%22intel_gpio_lock%22).
+
+**Impact on Heads:**
+
+- **TPM Disk Unlock Key (DUK) with passphrase**: Not affected. Heads requires a passphrase to unseal the disk key, which this attack cannot bypass.
+- **TPMTOTP remote attestation**: Affected. An attacker can reset the TPM and forge PCR measurements, making the TOTP code appear valid when firmware has been tampered with.
+- **HOTP sealed secrets without a passphrase**: Affected.
+
+See the [Heads threat model]({{ site.baseurl }}/Heads-threat-model/) for more context. The board configuration file (`boards/EOL_t430-*/EOL_t430-*.config`) contains additional notes.
+
 Similarly to the x230, the thinkpad T430 has two SPI flash chips that hold the BIOS, ME, etc. They are located under the palm rest. To access these chips, complete disassembly is required. It is a straightforward process and takes approximately 30 minutes. For this you will need: some screwdrivers, thermal paste (since the CPU cooler needs to be removed too), an assembled ch341a SPI programmer (e.g. [Modified ch341a SPI programmer](https://novacustom.com/product/modded-ch341a-bios-firmware-programmer-3v/) by Novacustom) and a other laptop/PC with Ubuntu installed. Other linux based OS should be fine too. 
 
 First remove the battery and the cable powering your device.
